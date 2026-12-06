@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Petition Run</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: freundlich und verspielt, aber respektvoll – das Vokabelthema sind Bürgerrechte
+   IDEA: ein Lauf durch die Stadt, bei dem man Unterschriften für eine Petition sammelt; die Antworten hängen als Schilder über den Spuren
+   PICTURE: Pseudo-3D-Straße auf Canvas am späten Nachmittag, eigene Läuferfigur mit Petitionsrolle im Rucksack
+   COLOUR/TYPE: Backstein, Petrol-Himmel, Senf-Hoodie; Fredoka für Spieltext, Nunito für Fließtext
+   LAYOUT: Spielgehäuse zuerst, Einstellungen als Overlay, Wortliste darunter */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe6,#14171f);--ink:light-dark(#1d2230,#eef0f5);--muted:light-dark(#5b6272,#a7aec0);--card:light-dark(#ffffff,#1f2430);--line:light-dark(#e2dccd,#2e3445);--teal:#1f8f86;--amber:#e9a23b;--pink:#d9507a;--dark:#1b1f2a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.wrap{max-width:1000px;margin:0 auto;padding:18px max(4vw,12px) 40px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.top h1{font-size:clamp(28px,4.4vw,40px);font-weight:700}
+.top p{margin:0;color:var(--muted);font-size:15px}
+.stage{position:relative;width:100%;aspect-ratio:16/10.5;max-height:82vh;border-radius:22px;overflow:hidden;background:#6ec3d6;box-shadow:0 12px 40px -18px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none}
+@media(max-width:600px){.stage{aspect-ratio:3/4;border-radius:16px}}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;inset:0;pointer-events:none;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--dark);font-family:Fredoka,sans-serif}
+.bar{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{background:rgba(255,255,255,.9);border-radius:999px;padding:5px 12px;font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap}
+.pill svg{width:18px;height:18px}
+#pauseBtn{pointer-events:auto;border:0;width:44px;height:44px;justify-content:center;padding:0}
+.qcard{background:rgba(255,255,255,.94);border-radius:16px;padding:8px 16px 10px;text-align:center;max-width:min(640px,100%);box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.qcard small{display:block;font:600 13px Nunito,sans-serif;color:#5b6272}
+#qPrompt{font-size:clamp(18px,3vw,26px);font-weight:600;line-height:1.2}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(640px,100%)}
+.opt{background:#fff;border-radius:10px;border:3px solid;padding:4px 6px;text-align:center;font-weight:600;font-size:clamp(13px,2vw,17px);line-height:1.15;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.opt:nth-child(1){border-color:var(--teal)}.opt:nth-child(2){border-color:var(--amber)}.opt:nth-child(3){border-color:var(--pink)}
+.opt span{display:block;font:600 11px Nunito,sans-serif;color:#5b6272}
+#toast{position:absolute;left:50%;bottom:20%;transform:translate(-50%,10px);background:var(--dark);color:#fff;padding:8px 16px;border-radius:999px;font:600 17px Fredoka,sans-serif;opacity:0;transition:.25s;white-space:nowrap;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+</style>
+<div class="wrap">
+<div class="top"><h1>Petition Run</h1><p>Vokabeltraining Englisch Klasse 8 · Wörter von S. 48–53</p></div>
+
+<div class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="hud" id="hud">
+    <div class="bar">
+      <div class="pill" id="hearts"></div>
+      <div class="pill" id="prog">Frage 1 / 15</div>
+      <div style="display:flex;gap:6px">
+        <div class="pill" title="Unterschriften"><svg viewBox="0 0 20 20"><rect x="4" y="2" width="12" height="16" rx="1.5" fill="#fff" stroke="#1b1f2a" stroke-width="1.5"/><path d="M6.5 13c1.5-3 2.5 1 3.5-1s2 1 3.5-.5" fill="none" stroke="#2456c8" stroke-width="1.6" stroke-linecap="round"/></svg><b id="sig">0</b></div>
+        <button class="pill" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 20 20"><rect x="5" y="4" width="3.5" height="12" rx="1" fill="#1b1f2a"/><rect x="11.5" y="4" width="3.5" height="12" rx="1" fill="#1b1f2a"/></svg></button>
+      </div>
+    </div>
+    <div class="qcard"><small id="qLabel">Wie heißt das auf Englisch?</small><div id="qPrompt">…</div></div>
+    <div class="opts" id="opts"></div>
+  </div>
+  <div id="toast"></div>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;background:rgba(20,24,34,.55);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;backdrop-filter:blur(2px)}
+.panel{background:#fffdf8;color:var(--dark);border-radius:20px;padding:20px 22px;width:min(560px,100%);max-height:100%;overflow:auto;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.panel h2{font-size:clamp(24px,4vw,32px);margin-bottom:6px}
+.panel p{margin:4px 0 12px;color:#4a5163;font-size:15px}
+.grp{margin:10px 0}
+.grp b{display:block;font-size:13px;color:#5b6272;margin-bottom:5px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:2px solid #ddd5c3;background:#fff;border-radius:12px;padding:8px 12px;min-height:44px;font-weight:600;color:var(--dark)}
+.seg button[aria-pressed=true]{background:var(--dark);border-color:var(--dark);color:#fff}
+.seg button:focus-visible,.go:focus-visible,.ghost:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.go{border:0;background:var(--amber);color:var(--dark);font:700 20px Fredoka,sans-serif;border-radius:14px;padding:12px 26px;min-height:48px;margin-top:12px;box-shadow:0 4px 0 #b97a1f}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #b97a1f}
+.ghost{border:2px solid var(--dark);background:transparent;color:var(--dark);font:600 17px Fredoka,sans-serif;border-radius:14px;padding:10px 18px;min-height:48px;margin-top:12px}
+.keys{font-size:13px;color:#5b6272;margin-top:12px}
+kbd{background:#efe9dc;border-radius:5px;padding:1px 6px;font:600 12px Nunito,sans-serif}
+.big{font:700 clamp(34px,6vw,48px) Fredoka,sans-serif;line-height:1}
+.ans{background:#eaf7ef;border-radius:14px;padding:12px 14px;margin:10px 0}
+.ans .en{font:600 24px Fredoka,sans-serif}
+.ans .ex{font-size:15px;color:#3c4354;margin-top:4px}
+.ans mark{background:#ffe29a;border-radius:4px;padding:0 3px}
+.mist{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+.mist td{padding:6px 4px;border-top:1px solid #ece4d3}
+.mist td:first-child{font-weight:800}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+
+<div class="ov" id="menu" role="dialog" aria-label="Spiel starten">
+  <div class="panel">
+    <h2>Sammle Unterschriften!</h2>
+    <p>Du läufst durch die Stadt und sammelst Unterschriften für deine Petition. Über jeder Spur hängt eine Antwort – lauf unter der richtigen durch. Weich Mülltonnen aus und spring über Absperrungen.</p>
+    <div class="grp"><b>Wörter</b><div class="seg" data-k="set"></div></div>
+    <div class="grp"><b>Aufgabe</b><div class="seg" data-k="type"></div></div>
+    <div class="grp"><b>Tempo</b><div class="seg" data-k="speed"></div></div>
+    <div class="grp"><b>Fragen pro Runde</b><div class="seg" data-k="len"></div></div>
+    <button class="go" id="startBtn">Los geht's</button>
+    <div class="keys">Steuerung: <kbd>←</kbd> <kbd>→</kbd> Spur wechseln · <kbd>↑</kbd> oder <kbd>Leertaste</kbd> springen · <kbd>P</kbd> Pause. Auf dem Tablet: wischen.</div>
+    <div class="keys" id="bestLine"></div>
+  </div>
+</div>
+
+<div class="ov hidden" id="learn" role="dialog" aria-label="Kurzer Stopp">
+  <div class="panel">
+    <h2>Kurzer Stopp – das merken wir uns</h2>
+    <div class="ans"><div class="en" id="lEn"></div><div id="lDe"></div><div class="ex" id="lEx"></div></div>
+    <p id="lNote">Das Wort kommt am Ende der Runde noch einmal dran.</p>
+    <button class="go" id="contBtn">Weiter</button> <span class="keys"><kbd>Leertaste</kbd></span>
+  </div>
+</div>
+
+<div class="ov hidden" id="pause" role="dialog" aria-label="Pause">
+  <div class="panel" style="text-align:center">
+    <h2>Pause</h2><p>Kurz durchatmen.</p>
+    <div class="btns" style="justify-content:center"><button class="go" id="resumeBtn">Weiterlaufen</button><button class="ghost" id="quitBtn">Zum Menü</button></div>
+  </div>
+</div>
+
+<div class="ov hidden" id="over" role="dialog" aria-label="Ergebnis">
+  <div class="panel">
+    <h2 id="oTitle">Geschafft!</h2>
+    <p>Deine Petition hat jetzt</p>
+    <div class="big"><span id="oSig">0</span> Unterschriften</div>
+    <p id="oStats" style="margin-top:10px"></p>
+    <div id="oMist"></div>
+    <div class="btns"><button class="go" id="againBtn">Nochmal</button><button class="ghost" id="mistBtn">Nur Fehler üben</button><button class="ghost" id="menuBtn">Menü</button></div>
+  </div>
+</div>
+
+<style>
+.ctrl{display:flex;justify-content:center;gap:10px;margin-top:12px}
+.ctrl button{width:64px;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center}
+.ctrl svg{width:26px;height:26px}
+@media(hover:hover) and (pointer:fine){.ctrl{display:none}}
+details{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+summary{font:600 18px Fredoka,sans-serif;cursor:pointer;min-height:32px}
+.wl{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+.wl td,.wl th{text-align:left;padding:6px 6px;border-top:1px solid var(--line);vertical-align:top}
+.wl th{font-size:13px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+</style>
+<div class="wrap" style="padding-top:0">
+  <div class="ctrl" aria-label="Steuerung">
+    <button id="bL" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="bU" aria-label="Springen"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="bR" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <details><summary>Wortliste (41 Wörter)</summary>
+    <table class="wl stack"><thead><tr><th>Englisch</th><th>Deutsch</th><th>Beispielsatz</th></tr></thead><tbody id="wl"></tbody></table>
+    <p class="note">Die Beispielsätze sind eigene Sätze, nicht die aus dem Buch.</p>
+  </details>
+</div>
+
+<script>
+{
+const WORDS=[
+['a','reaction (to)','die Reaktion (auf)','What was your ___ to the bad news?','reaction'],
+['a','hide','(sich) verstecken','Quick, ___ the present before Mum comes home!','hide'],
+['a','drug','die Droge','Taking ___ can ruin your health.','drugs'],
+['a','badge','die Dienstmarke; der Button','The police officer showed us her ___.','badge'],
+['a','lawyer','der Anwalt, die Anwältin','If you go to court, you need a good ___.','lawyer'],
+['a','take a stand','Stellung beziehen','We have to ___ against bullying at our school.','take a stand'],
+['a','behaviour','das Verhalten','The teacher was happy with our ___ on the school trip.','behaviour'],
+['a','segregation','die Trennung (nach Hautfarbe)','Because of ___, Black and white children had to go to different schools.','segregation'],
+['a','slave','der Sklave, die Sklavin','A ___ had to work hard without pay and had no freedom.','slave'],
+['a','slavery','die Sklaverei','In 1865, ___ ended in the USA.','slavery'],
+['a','equal','gleich(berechtigt)','Boys and girls should have ___ chances.','equal'],
+['a','equality','die Gleichberechtigung','Many people fought for ___ between Black and white Americans.','equality'],
+['a','not … either','auch nicht','I don’t like horror films. – I don’t like them ___.','either'],
+['a','injustice','die Ungerechtigkeit','People marched through the streets to protest against ___.','injustice'],
+['a','take a test','einen Test machen','I have to ___ in maths tomorrow.','take a test'],
+['a','do well','gut abschneiden','Good luck! I hope you ___ in your exam.','do well'],
+['a','court','das Gericht','The case went to ___ and a judge made the decision.','court'],
+['a','pass a law','ein Gesetz verabschieden','The government wants to ___ to protect the oceans.','pass a law'],
+['a','accept','akzeptieren, annehmen','Thanks for the invitation – I’m happy to ___ it.','accept'],
+['b','ban','verbieten','Our school wants to ___ phones during lessons.','ban'],
+['b','high school','die Highschool (14 bis 18 Jahre)','In the USA, teenagers go to ___ until they are 18.','high school'],
+['b','governor','der Gouverneur, die Gouverneurin','The ___ is the leader of a US state.','governor'],
+['b','violence','die Gewalt','Protests should be peaceful – ___ is never the answer.','violence'],
+['b','matter','wichtig sein','It doesn’t ___ who wins. Let’s just have fun!','matter'],
+['b','shoot','(er)schießen','The hunter tried to ___ a deer, but it ran away.','shoot'],
+['b','suspicious (of)','verdächtig; misstrauisch','The man with the big black bag looked very ___.','suspicious'],
+['b','prison','das Gefängnis','After the robbery, the thief had to go to ___ for five years.','prison'],
+['b','note','der Geldschein','Can you change a twenty-euro ___ for me?','note'],
+['b','kneel','knien','Some football players ___ during the national anthem as a protest.','kneel'],
+['b','almost','fast, beinahe','Hurry up! It’s ___ eight o’clock.','almost'],
+['b','die (of)','sterben (an)','My plants will ___ if I don’t water them.','die'],
+['c','university','die Universität','After school, my sister wants to study at ___.','university'],
+['c','take action','Maßnahmen ergreifen','Talking is not enough – we have to ___ now!','take action'],
+['c','human','der Mensch','Every ___ has the right to be free.','human'],
+['c','treat sb.','jn. behandeln','Please ___ everybody with respect.','treat'],
+['c','speech','die Rede','The new class president gave a short ___.','speech'],
+['c','speak out','seine Meinung sagen','If you think something is wrong, ___ against it!','speak out'],
+['c','national anthem','die Nationalhymne','Everybody stood up for the ___ before the game.','national anthem'],
+['c','sign sth.','etwas unterschreiben','Can you ___ this form, please?','sign'],
+['c','petition','die Petition','500 people signed our ___ for a new skate park.','petition'],
+['c','discrimination (against)','die Diskriminierung (von)','There is still ___ against women in many jobs.','discrimination']
+].map(([set,en,de,gap,g])=>({set,en,de,gap,g}));
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pickOne=a=>a[Math.random()*a.length|0];
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+$('wl').innerHTML=WORDS.map(w=>`<tr><td><b>${esc(w.en)}</b></td><td>${esc(w.de)}</td><td>${esc(w.gap.replace('___',w.g))}</td></tr>`).join('');
+
+/* ---------- Menü ---------- */
+const OPTS={
+ set:[['a','S. 48–50 (19)'],['b','S. 51 (12)'],['c','S. 52–53 (10)'],['all','Alle (41)']],
+ type:[['de','Deutsch → Englisch'],['en','Englisch → Deutsch'],['mix','Gemischt']],
+ speed:[['slow','Gemütlich'],['normal','Normal'],['fast','Flott']],
+ len:[['10','10'],['15','15'],['20','20']]
+};
+const cfg={set:'all',type:'mix',speed:'slow',len:'15'};
+try{Object.assign(cfg,JSON.parse(LS.get('petrun-cfg')||'{}'))}catch(e){}
+if(!['de','en','mix'].includes(cfg.type))cfg.type='mix';
+document.querySelectorAll('.seg').forEach(el=>{
+ const k=el.dataset.k;
+ el.innerHTML=OPTS[k].map(([v,l])=>`<button data-v="${v}" aria-pressed="${cfg[k]===v}">${l}</button>`).join('');
+ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg[k]=b.dataset.v;
+  el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));LS.set('petrun-cfg',JSON.stringify(cfg));showBest()});
+});
+function showBest(){const b=LS.get('petrun-best-'+cfg.set);$('bestLine').textContent=b?`Dein Rekord bei diesen Wörtern: ${b} Unterschriften`:''}
+showBest();
+
+/* ---------- Spielzustand ---------- */
+const SPEED={slow:4.2,normal:6,fast:8};
+const SP=46,GRAV=21,JV=6.8;
+const LANEC=['#1f8f86','#e9a23b','#d9507a'];
+const YES=['Läuft bei dir!','Das saß!','Smooth!','Vokabel-Profi!','Nice one!','Sauber gelaufen!','Weiter so!','Genau richtig!'];
+const BIN=['Autsch – die Tonne war schneller.','Mülltonne 1 : Du 0','Das war kein Parkour …','Die Tonne sagt: sorry not sorry.'];
+const BAR=['Hopp! Pfeil hoch zum Springen.','Absperrung heißt: springen!','Fast drüber …'];
+let mode='menu',g=null,last=performance.now(),shake=0,toastT=0;
+const world={dist:0,t:0,px:0,lane:0,jy:0,vy:0,inv:0,B:[[],[]]};
+
+function makeQ(w){
+ const type=cfg.type==='mix'?pickOne(['de','en']):cfg.type;
+ const key=type==='de'?'en':type==='en'?'de':'g';
+ const others=shuffle(WORDS.filter(x=>x!==w&&x[key]!==w[key]));
+ const same=others.filter(x=>x.set===w.set);
+ const pool=same.length>=2?same:others;
+ const opts=shuffle([w,pool[0],pool.find(x=>x!==pool[0]&&x[key]!==pool[0][key])]);
+ return {w,type,opts:opts.map(o=>o[key]),ans:opts.indexOf(w),
+  label:type==='de'?'Wie heißt das auf Englisch?':type==='en'?'Was bedeutet das auf Deutsch?':'Welches Wort passt in die Lücke?',
+  prompt:type==='de'?w.de:type==='en'?w.en:w.gap.replace('___','_____')};
+}
+function newGame(list){
+ let pool=list&&list.length?list:WORDS.filter(w=>cfg.set==='all'||w.set===cfg.set);
+ pool=shuffle(pool).slice(0,list?99:+cfg.len);
+ g={queue:pool,total:pool.length,qn:0,hearts:3,sig:0,correct:0,answered:0,wrong:[],retried:new Set(),objs:[],parts:[],floats:[],nextSeg:world.dist+8,shown:null,practice:!!list};
+ Object.assign(world,{lane:0,px:0,jy:0,vy:0,inv:0});
+ setOv(null);mode='play';updHud(true);
+}
+function genSeg(){
+ const s=g.nextSeg,cl=(Math.random()*3|0)-1,used=new Set();
+ for(let i=0;i<5;i++)g.objs.push({k:'coin',lane:cl,pos:s+5+i*2.4});
+ const n=Math.random()<.6?2:1;
+ for(let j=0;j<n;j++){let lane;do{lane=(Math.random()*3|0)-1}while(j===0&&lane===cl);used.add(lane);
+  g.objs.push({k:Math.random()<.5?'bin':'bar',lane,pos:s+20+j*12+Math.random()*3})}
+ const free=[-1,0,1].filter(l=>!used.has(l));const c2=free.length?pickOne(free):cl;
+ for(let i=0;i<4;i++)g.objs.push({k:'coin',lane:c2,pos:s+24+i*2.4});
+ g.objs.push({k:'gate',pos:s+SP,q:makeQ(g.queue.shift()),idx:++g.qn});
+ g.nextSeg=s+SP;
+}
+const curGate=()=>g&&g.objs.filter(o=>o.k==='gate'&&!o.res).sort((a,b)=>a.pos-b.pos)[0];
+
+function updHud(force){
+ const hearts=g?g.hearts:3;
+ $('hearts').innerHTML=[0,1,2].map(i=>`<svg viewBox="0 0 20 20"><path d="M10 17s-7-4.4-7-9.2A3.8 3.8 0 0 1 10 5.6a3.8 3.8 0 0 1 7 2.2C17 12.6 10 17 10 17z" fill="${i<hearts?'#e2445c':'#d6d0c4'}"/></svg>`).join('');
+ $('sig').textContent=g?g.sig:0;
+ const gt=curGate();
+ if(gt&&(force||g.shown!==gt)){g.shown=gt;const q=gt.q;
+  $('qLabel').textContent=q.label;$('qPrompt').textContent=q.prompt;
+  $('prog').textContent=`Frage ${gt.idx} / ${g.total}`;
+  $('opts').innerHTML=q.opts.map((o,i)=>`<div class="opt"><span>${['links','Mitte','rechts'][i]}</span>${esc(o)}</div>`).join('');
+ }
+ $('hud').style.visibility=mode==='menu'?'hidden':'visible';
+}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),1300)}
+function setOv(id){['menu','learn','pause','over'].forEach(o=>$(o).classList.toggle('hidden',o!==id));
+ if(id){const b=$(id).querySelector('.go');if(b)setTimeout(()=>b.focus({preventScroll:true}),30)}}
+
+function answer(o){
+ const pick=Math.round(world.px)+1,q=o.q,ok=pick===q.ans;
+ o.res={pick,ok};g.answered++;
+ if(ok){g.correct++;g.sig+=5;burst();toast(pickOne(YES)+'  +5');}
+ else{
+  g.hearts--;if(!g.wrong.includes(q.w))g.wrong.push(q.w);
+  const again=!g.retried.has(q.w)&&g.hearts>0;
+  if(again){g.retried.add(q.w);g.queue.push(q.w);g.total++}
+  $('lEn').textContent=q.w.en;$('lDe').textContent=q.w.de;
+  $('lEx').innerHTML=esc(q.w.gap).replace('___',`<mark>${esc(q.w.g)}</mark>`);
+  $('lNote').textContent=g.hearts<=0?'Keine Herzen mehr – schauen wir uns das Ergebnis an.':again?'Das Wort kommt am Ende der Runde noch einmal dran.':'Gleich geht es weiter.';
+  mode='learn';setOv('learn');
+ }
+ updHud();
+}
+function finish(){
+ mode='over';const done=g.hearts>0;
+ $('oTitle').textContent=done?'Geschafft!':'Puh, die Herzen sind alle.';
+ $('oSig').textContent=g.sig;
+ $('oStats').textContent=`${g.correct} von ${g.answered} Antworten richtig.`;
+ if(!g.practice){const k='petrun-best-'+cfg.set,b=+(LS.get(k)||0);if(g.sig>b){LS.set(k,g.sig);$('oStats').textContent+=' Neuer Rekord!'}showBest()}
+ $('oMist').innerHTML=g.wrong.length?`<b style="font-size:13px;color:#5b6272">Diese Wörter üben wir nochmal:</b><table class="mist">${g.wrong.map(w=>`<tr><td>${esc(w.en)}</td><td>${esc(w.de)}</td></tr>`).join('')}</table>`:'<p>Keine Fehler – stark!</p>';
+ $('mistBtn').classList.toggle('hidden',!g.wrong.length);
+ setOv('over');
+}
+
+/* ---------- Eingabe ---------- */
+const move=d=>{if(mode==='play')world.lane=Math.max(-1,Math.min(1,world.lane+d))};
+const jump=()=>{if(mode==='play'&&world.jy<=0.01){world.vy=JV;world.jy=0.011}};
+function cont(){if(mode!=='learn')return;if(g.hearts<=0)finish();else{mode='play';setOv(null)}}
+const pauseT=()=>{if(mode==='play'){mode='paused';setOv('pause')}else if(mode==='paused'){mode='play';setOv(null)}};
+addEventListener('keydown',e=>{
+ const k=e.key;
+ if(mode==='play'){
+  if(k==='ArrowLeft'||k==='a'||k==='A'){move(-1);e.preventDefault()}
+  else if(k==='ArrowRight'||k==='d'||k==='D'){move(1);e.preventDefault()}
+  else if(k==='ArrowUp'||k===' '||k==='w'||k==='W'){jump();e.preventDefault()}
+  else if(k==='ArrowDown')e.preventDefault();
+ }
+ if(k==='p'||k==='P'||k==='Escape')pauseT();
+ if(mode==='learn'&&(k===' '||k==='Enter')){e.preventDefault();cont()}
+});
+let sw=null;const st=$('stage');
+st.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY}});
+st.addEventListener('pointerup',e=>{if(!sw)return;const dx=e.clientX-sw.x,dy=e.clientY-sw.y;sw=null;
+ if(Math.abs(dx)>28&&Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1);else if(dy<-28)jump()});
+$('bL').onclick=()=>move(-1);$('bR').onclick=()=>move(1);$('bU').onclick=jump;
+$('startBtn').onclick=()=>newGame();$('againBtn').onclick=()=>newGame();
+$('mistBtn').onclick=()=>newGame(g.wrong.slice());
+$('menuBtn').onclick=$('quitBtn').onclick=()=>{mode='menu';g=null;setOv('menu');updHud()};
+$('contBtn').onclick=cont;$('pauseBtn').onclick=pauseT;$('resumeBtn').onclick=pauseT;
+
+/* ---------- Zeichnen ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let W=800,H=500,G={};
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width||800;H=r.height||500;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+const ro=new ResizeObserver(resize);ro.observe(cv);resize();
+const DD=10;
+function P(x,z,h=0){const s=DD/(DD+Math.max(z,-DD*.6));return {x:G.cx+x*G.lw*s,y:G.hz+(G.gy-G.hz)*s-h*G.u*s,s}}
+function poly(pts,fill){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.max(0,Math.min(r,w/2,h/2)));ctx.fillStyle=fill;ctx.fill()}
+const dark=(hex,f)=>{const n=parseInt(hex.slice(1),16);return `rgb(${(n>>16)*f|0},${(n>>8&255)*f|0},${(n&255)*f|0})`};
+const BCOL=['#b5543c','#c98a4b','#8a5a44','#d9b48f','#6f8496','#a8493b','#e3c79f','#7b6a8d','#5f8f7a'];
+function extendB(){
+ for(const sd of [0,1]){const a=world.B[sd];
+  while(a.length&&a[0].pos+a[0].len<world.dist-4)a.shift();
+  let end=a.length?a[a.length-1].pos+a[a.length-1].len:world.dist-6;
+  while(end<world.dist+140){const len=5+Math.random()*6,b={pos:end+.7,len,h:3+Math.random()*4.5,c:pickOne(BCOL),aw:Math.random()<.35?pickOne(LANEC):null};a.push(b);end=b.pos+len}
+ }
+}
+function drawBuilding(b,side){
+ const X=2.25*side,O=X+4*side,zr=b.pos-world.dist,z1=Math.max(zr,-3),z2=zr+b.len;
+ if(z2<-3||z1>135)return;
+ poly([P(X,z1),P(X,z1,b.h),P(X,z2,b.h),P(X,z2)],dark(b.c,.82));
+ const cols=Math.floor((b.len-.6)/1.7),rows=Math.floor((b.h-.9)/1.25);
+ if(z1<75)for(let c=0;c<cols;c++){const za=zr+.6+c*1.7,zb=za+.9;if(za<-2.8)continue;
+  for(let r=0;r<rows;r++){const ha=.95+r*1.25,hb=ha+.7;poly([P(X,za,ha),P(X,za,hb),P(X,zb,hb),P(X,zb,ha)],(c+r)%3?'#2d3a4d':'#ffdf8f')}}
+ if(b.aw&&z1<75)poly([P(X,zr+.4,.95),P(X+.35*side,zr+.4,.8),P(X+.35*side,z2-.4,.8),P(X,z2-.4,.95)],b.aw);
+ if(zr>-3){poly([P(X,zr),P(X,zr,b.h),P(O,zr,b.h),P(O,zr)],b.c);poly([P(X,zr,b.h),P(X,zr,b.h+.15),P(O,zr,b.h+.15),P(O,zr,b.h)],dark(b.c,.6))}
+}
+function fitText(t,w,h){let fs=h*.38,lines;
+ for(let k=0;k<14;k++){ctx.font=`600 ${fs}px Fredoka, Nunito, sans-serif`;lines=[];let cur='';
+  for(const wd of t.split(' ')){const tr=cur?cur+' '+wd:wd;if(ctx.measureText(tr).width>w&&cur){lines.push(cur);cur=wd}else cur=tr}lines.push(cur);
+  if(lines.length*fs*1.1<=h&&lines.every(l=>ctx.measureText(l).width<=w))break;fs*=.88}
+ return {fs,lines}}
+function drawGate(o,z){
+ const q=o.q;
+ for(const sx of[-1.62,1.62])poly([P(sx-.05,z),P(sx-.05,z,2.1),P(sx+.05,z,2.1),P(sx+.05,z)],'#39414f');
+ poly([P(-1.66,z,1.98),P(-1.66,z,2.12),P(1.66,z,2.12),P(1.66,z,1.98)],'#39414f');
+ for(let i=0;i<3;i++){const lx=i-1,a=P(lx-.44,z,1.9),b=P(lx+.44,z,1.1),w=b.x-a.x,h=b.y-a.y,lw=Math.max(1.5,6*a.s);
+  let fill='#ffffff';if(o.res){if(i===q.ans)fill='#c6f1d5';else if(i===o.res.pick)fill='#ffc9d2'}
+  rr(a.x,a.y,w,h,8*a.s,LANEC[i]);rr(a.x+lw,a.y+lw,w-2*lw,h-2*lw,6*a.s,fill);
+  if(h>14){const f=fitText(q.opts[i],w*.84,h*.78);if(f.fs>=6){ctx.fillStyle='#1b1f2a';ctx.textAlign='center';ctx.textBaseline='middle';
+   f.lines.forEach((l,j)=>ctx.fillText(l,a.x+w/2,a.y+h/2+(j-(f.lines.length-1)/2)*f.fs*1.1))}}}
+}
+function drawCoin(o,z){const bob=Math.sin(world.t*4+o.pos)*.06,c=P(o.lane,z,.45+bob),s=c.s,w=.28*G.u*s,h=.36*G.u*s;
+ const sh=P(o.lane,z);ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(sh.x,sh.y,w*.6,w*.18,0,0,7);ctx.fill();
+ rr(c.x-w/2-1.5*s,c.y-h-1.5*s,w+3*s,h+3*s,3*s,'#1b1f2a');rr(c.x-w/2,c.y-h,w,h,2*s,'#fffaf0');
+ ctx.strokeStyle='#2456c8';ctx.lineWidth=Math.max(1,2.2*s);ctx.beginPath();ctx.moveTo(c.x-w*.32,c.y-h*.3);ctx.bezierCurveTo(c.x-w*.1,c.y-h*.7,c.x,c.y-h*.05,c.x+w*.32,c.y-h*.4);ctx.stroke();
+ ctx.fillStyle='#c9c1ad';for(let k=0;k<3;k++)ctx.fillRect(c.x-w*.32,c.y-h*.85+k*h*.14,w*.64,Math.max(1,1.5*s))}
+function drawObs(o,z){const sh=P(o.lane,z);ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(sh.x,sh.y,.42*G.lw*sh.s,.07*G.lw*sh.s,0,0,7);ctx.fill();
+ if(o.k==='bin'){const a=P(o.lane-.27,z,1.0),b=P(o.lane+.27,z);rr(a.x,a.y,b.x-a.x,b.y-a.y,6*a.s,'#2f7d4f');
+  rr(a.x-4*a.s,a.y-6*a.s,b.x-a.x+8*a.s,12*a.s,5*a.s,'#235f3c');ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(a.x+(b.x-a.x)*.15,a.y+10*a.s,(b.x-a.x)*.12,(b.y-a.y)*.7)}
+ else{for(const lx of[-.36,.36]){const a=P(o.lane+lx-.03,z,.6),b=P(o.lane+lx+.03,z);ctx.fillStyle='#4a4f5c';ctx.fillRect(a.x,a.y,b.x-a.x,b.y-a.y)}
+  const a=P(o.lane-.44,z,.62),b=P(o.lane+.44,z,.36),w=b.x-a.x;rr(a.x,a.y,w,b.y-a.y,3*a.s,'#ffffff');ctx.save();ctx.beginPath();ctx.rect(a.x,a.y,w,b.y-a.y);ctx.clip();
+  ctx.fillStyle='#d8343f';for(let k=-1;k<6;k++){ctx.beginPath();const x0=a.x+k*w/5;ctx.moveTo(x0,b.y);ctx.lineTo(x0+w/10,b.y);ctx.lineTo(x0+w/10+(b.y-a.y),a.y);ctx.lineTo(x0+(b.y-a.y),a.y);ctx.fill()}ctx.restore()}}
+function drawPlayer(){
+ const p=P(world.px,0),u=G.u,x=p.x,y=p.y-world.jy*u,ph=world.t*10.5,air=world.jy>0.02,run=mode!=='learn'&&mode!=='paused';
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,p.y,u*.26*(1-world.jy*.25),u*.07,0,0,7);ctx.fill();
+ if(world.inv>0&&Math.floor(world.t*12)%2)ctx.globalAlpha=.45;
+ ctx.save();ctx.translate(x,y);ctx.rotate((world.lane-world.px)*.22);
+ const lf=air?.1:run?Math.max(0,Math.sin(ph))*.13:0,rf=air?.06:run?Math.max(0,-Math.sin(ph))*.13:0;
+ rr(-u*.15,-u*.46,u*.12,u*(.42-lf),u*.05,'#2c3e66');rr(u*.03,-u*.46,u*.12,u*(.42-rf),u*.05,'#2c3e66');
+ rr(-u*.18,-u*.07-lf*u,u*.17,u*.09,u*.04,'#f5f5f5');rr(u*.01,-u*.07-rf*u,u*.17,u*.09,u*.04,'#f5f5f5');
+ const as=run?Math.sin(ph)*.06:0;
+ rr(-u*.3,-u*(.86-as),u*.1,u*.34,u*.05,'#e0a032');rr(u*.2,-u*(.86+as),u*.1,u*.34,u*.05,'#e0a032');
+ rr(-u*.23,-u*.92,u*.46,u*.5,u*.12,'#f4b63f');
+ ctx.save();ctx.translate(u*.12,-u*.98);ctx.rotate(.5);rr(-u*.04,-u*.14,u*.08,u*.26,u*.03,'#fffaf0');ctx.fillStyle='#d8343f';ctx.fillRect(-u*.04,-u*.03,u*.08,u*.025);ctx.restore();
+ rr(-u*.17,-u*.88,u*.34,u*.36,u*.08,'#1f8f86');rr(-u*.12,-u*.66,u*.24,u*.11,u*.04,'#17716a');
+ ctx.fillStyle='#c98e6b';ctx.beginPath();ctx.arc(-u*.14,-u*1.03,u*.035,0,7);ctx.arc(u*.14,-u*1.03,u*.035,0,7);ctx.fill();
+ ctx.fillStyle='#3a2a20';ctx.beginPath();ctx.arc(0,-u*1.04,u*.145,0,7);ctx.fill();
+ ctx.fillStyle='#b23a48';ctx.beginPath();ctx.arc(0,-u*1.08,u*.15,Math.PI,0);ctx.fill();rr(-u*.155,-u*1.1,u*.31,u*.05,u*.02,'#8f2c39');
+ ctx.restore();ctx.globalAlpha=1;
+}
+function burst(){const p=P(world.px,0,1.5);for(let i=0;i<36;i++)g.parts.push({x:p.x,y:p.y,vx:(Math.random()-.5)*G.u*4,vy:-Math.random()*G.u*3,life:1,c:pickOne(LANEC.concat('#ffffff'))})}
+
+function draw(){
+ const lw=Math.min(W*.25,H*.3);G={hz:H*.36,gy:H*.93,lw,u:lw*.82,cx:W/2};
+ ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*10*shake,(Math.random()-.5)*6*shake);
+ const sky=ctx.createLinearGradient(0,0,0,G.hz);sky.addColorStop(0,'#5fb3c9');sky.addColorStop(1,'#ffd9a0');ctx.fillStyle=sky;ctx.fillRect(-10,-10,W+20,G.hz+12);
+ ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.arc(W*.72,G.hz*.62,G.lw*.32,0,7);ctx.fill();
+ ctx.fillStyle='#9fb3c4';for(let i=0;i<16;i++){const bw=W/14,bh=G.hz*(.12+((i*37)%11)/40);ctx.fillRect(i*bw-bw*.3,G.hz-bh,bw*.86,bh+1)}
+ ctx.fillStyle='#cfc6b6';ctx.fillRect(-10,G.hz,W+20,H);
+ poly([P(-1.5,-5),P(-1.5,400),P(1.5,400),P(1.5,-5)],'#4a4e58');
+ for(const sd of[-1,1]){poly([P(1.5*sd,-5),P(1.5*sd,400),P(1.58*sd,400),P(1.58*sd,-5)],'#e8e1d2')}
+ const d0=Math.ceil(world.dist/4)*4;
+ for(let k=0;k<30;k++){const z=d0+k*4-world.dist;for(const lx of[-.5,.5])poly([P(lx-.03,z),P(lx-.03,z+1.8),P(lx+.03,z+1.8),P(lx+.03,z)],'#f0ead8')}
+ for(const sd of[0,1])[...world.B[sd]].reverse().forEach(b=>drawBuilding(b,sd?1:-1));
+ const objs=g?g.objs.map(o=>({o,z:o.pos-world.dist})).filter(e=>e.z<130&&e.z>-4&&!e.o.got).sort((a,b)=>b.z-a.z):[];
+ const one=e=>e.o.k==='gate'?drawGate(e.o,e.z):e.o.k==='coin'?drawCoin(e.o,e.z):drawObs(e.o,e.z);
+ objs.filter(e=>e.z>=0).forEach(one);drawPlayer();objs.filter(e=>e.z<0).forEach(one);
+ if(g){for(const p of g.parts){ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,5,8)}ctx.globalAlpha=1;
+  ctx.font=`600 ${Math.max(14,G.u*.22)}px Fredoka, sans-serif`;ctx.textAlign='center';
+  for(const f of g.floats){ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle='#ffffff';ctx.strokeStyle='#1b1f2a';ctx.lineWidth=3;ctx.strokeText(f.t,f.x,f.y);ctx.fillText(f.t,f.x,f.y)}ctx.globalAlpha=1}
+ ctx.restore();
+}
+
+/* ---------- Spielschleife ---------- */
+function step(dt){
+ const playing=mode==='play',moving=playing||mode==='menu'||mode==='over';
+ if(moving){world.t+=dt;world.dist+=(playing?SPEED[cfg.speed]:2.5)*dt}
+ if(mode==='menu'||mode==='over'){world.lane=0}
+ world.px+=(world.lane-world.px)*Math.min(1,dt*11);
+ if(moving&&(world.jy>0||world.vy>0)){world.vy-=GRAV*dt;world.jy+=world.vy*dt;if(world.jy<=0){world.jy=0;world.vy=0}}
+ extendB();shake=Math.max(0,shake-dt*3);
+ if(!g)return;
+ for(const p of g.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=G.u*6*dt;p.life-=dt*.9}
+ for(const f of g.floats){f.y-=40*dt;f.life-=dt*1.3}
+ g.parts=g.parts.filter(p=>p.life>0);g.floats=g.floats.filter(f=>f.life>0);
+ if(!playing)return;
+ world.inv-=dt;
+ for(const o of g.objs){const z=o.pos-world.dist;
+  if(o.k==='coin'&&!o.got&&Math.abs(z)<.6&&Math.abs(world.px-o.lane)<.5){o.got=true;g.sig++;const p=P(o.lane,0,1.3);g.floats.push({t:'+1',x:p.x,y:p.y,life:1})}
+  else if((o.k==='bin'||o.k==='bar')&&!o.hit&&Math.abs(z)<.45&&Math.abs(world.px-o.lane)<.45&&world.inv<=0){
+   if(o.k==='bar'&&world.jy>.45||o.k==='bin'&&world.jy>1.02)continue;
+   o.hit=true;g.sig=Math.max(0,g.sig-3);world.inv=1.4;shake=1;toast(pickOne(o.k==='bin'?BIN:BAR)+'  −3')}
+  else if(o.k==='gate'&&!o.res&&z<=0){answer(o);if(mode!=='play')break}
+ }
+ g.objs=g.objs.filter(o=>o.pos-world.dist>-6);
+ while(g.queue.length&&g.nextSeg+SP-world.dist<115)genSeg();
+ if(mode==='play'&&!g.queue.length&&!curGate()&&g.answered>0)finish();
+ updHud();
+}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);draw();requestAnimationFrame(loop)}
+updHud();requestAnimationFrame(loop);
+}
+</script>
+</body></html>
